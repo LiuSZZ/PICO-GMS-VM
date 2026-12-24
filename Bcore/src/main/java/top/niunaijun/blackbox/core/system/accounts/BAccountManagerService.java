@@ -156,6 +156,20 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         }
     }
 
+    private void sendAccountsChangedBroadcast(int userId) {
+        final int targetUser = userId < 0 ? 0 : userId;
+        mHandler.post(() -> {
+            try {
+                Intent intent = new Intent(AccountManager.LOGIN_ACCOUNTS_CHANGED_ACTION);
+                top.niunaijun.blackbox.core.system.am.BActivityManagerService.get()
+                        .sendBroadcast(intent, null, targetUser);
+                BlackBoxCore.getContext().sendBroadcast(new Intent(AccountManager.LOGIN_ACCOUNTS_CHANGED_ACTION));
+            } catch (Throwable t) {
+                Slog.w(TAG, "Failed to broadcast LOGIN_ACCOUNTS_CHANGED", t);
+            }
+        });
+    }
+
     private boolean saveAllAccounts() {
         synchronized (mUserAccountsMap) {
             Parcel parcel = Parcel.obtain();
@@ -1175,6 +1189,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
 
             try {
                 if (saveAllAccounts()) {
+                    sendAccountsChangedBroadcast(BUserHandle.USER_ALL);
                     return true;
                 }
             } catch (RuntimeException error) {
@@ -2117,6 +2132,7 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
             userAccounts.updateLastAuthenticatedTime(account);
             try {
                 if (saveAllAccounts()) {
+                    sendAccountsChangedBroadcast(BUserHandle.USER_ALL);
                     return true;
                 }
             } catch (RuntimeException error) {

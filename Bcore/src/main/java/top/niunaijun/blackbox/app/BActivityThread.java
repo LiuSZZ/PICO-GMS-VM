@@ -446,8 +446,22 @@ public class BActivityThread extends IBActivityThread.Stub {
                     Slog.d(TAG, "Injected apache legacy jar for " + packageName);
                 }
             }
+
+            if (top.niunaijun.blackbox.utils.BzFileUtils.isExist(LOCATION_PROVIDER_JAR)) {
+                boolean hasLocationProvider;
+                try {
+                    Class.forName("com.android.location.provider.GeofenceProvider", false, cl);
+                    hasLocationProvider = true;
+                } catch (Throwable ignored) {
+                    hasLocationProvider = false;
+                }
+                if (!hasLocationProvider) {
+                    injectJarIntoClassLoader(cl, LOCATION_PROVIDER_JAR, BlackBoxCore.getContext());
+                    Slog.d(TAG, "Injected location provider jar for " + packageName);
+                }
+            }
         } catch (Throwable t) {
-            Slog.w(TAG, "Apache legacy injection failed for " + packageName + ": " + t.getMessage());
+            Slog.w(TAG, "Shared library jar injection failed for " + packageName + ": " + t.getMessage());
         }
 
         int targetSdkVersion = applicationInfo.targetSdkVersion;
@@ -557,13 +571,16 @@ public class BActivityThread extends IBActivityThread.Stub {
         }
     }
 
+    private static final String LOCATION_PROVIDER_JAR = "/system/framework/com.android.location.provider.jar";
+
     private static void ensureApacheLegacyOnSharedLibraryPath(ApplicationInfo info) {
         if (info == null) {
             return;
         }
 
         String jarToUse = pickApacheLegacyJarPath();
-        if (jarToUse == null) {
+        boolean hasLocationJar = top.niunaijun.blackbox.utils.BzFileUtils.isExist(LOCATION_PROVIDER_JAR);
+        if (jarToUse == null && !hasLocationJar) {
             return;
         }
 
@@ -575,7 +592,12 @@ public class BActivityThread extends IBActivityThread.Stub {
                 }
             }
         }
-        libs.add(jarToUse);
+        if (jarToUse != null) {
+            libs.add(jarToUse);
+        }
+        if (hasLocationJar) {
+            libs.add(LOCATION_PROVIDER_JAR);
+        }
         info.sharedLibraryFiles = libs.toArray(new String[0]);
     }
 
